@@ -1,0 +1,1422 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ORIENTAL GAME FRIENDLY</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        /* Estilo general para el ambiente retro */
+        body {
+            font-family: 'Press Start 2P', monospace;
+            background-color: #1a1a2e; /* Fondo oscuro retro */
+            color: #e5e5f7; /* Texto claro */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        /* Estilo para el lienzo del juego (Canvas) */
+        #gameCanvas {
+            border: 4px solid #f4d03f; /* Borde amarillo de arcade (Default) */
+            box-shadow: 0 0 20px rgba(244, 208, 63, 0.7), inset 0 0 10px rgba(255, 255, 255, 0.5);
+            background-color: #2c3e50; /* Cielo azul oscuro pixeleado (Default) */
+            cursor: none;
+            /* Aplicación robusta del renderizado pixelado */
+            image-rendering: pixelated;
+            image-rendering: crisp-edges; 
+            /* CORRECCIÓN PARA MOVIL */
+            width: 100%;
+            max-width: 400px; 
+            height: auto;
+            aspect-ratio: 4 / 3; 
+            touch-action: none;
+            transition: all 0.5s ease; /* Transición suave para cambios de escenario */
+        }
+
+        /* Estilo para los botones */
+        .retro-button {
+            background-color: #e74c3c;
+            color: #fff;
+            padding: 10px 20px;
+            margin: 5px;
+            border: 4px solid #c0392b;
+            box-shadow: 0 5px 0 #922b21;
+            transition: all 0.1s;
+            text-shadow: 1px 1px 0 #000;
+            font-family: 'Press Start 2P', monospace; /* Aplicar fuente retro */
+        }
+        .retro-button:hover {
+            background-color: #c0392b;
+            box-shadow: 0 2px 0 #922b21;
+            transform: translateY(3px);
+        }
+        .retro-input {
+            background-color: #3b3b54;
+            color: #e5e5f7;
+            border: 2px solid #f4d03f;
+            padding: 8px;
+            width: 100%;
+            max-width: 300px;
+            box-shadow: inset 0 0 5px rgba(0, 0, 0, 0.5);
+            font-family: 'Press Start 2P', monospace; /* Aplicar fuente retro */
+            font-size: 10px;
+        }
+
+        /* Contenedor principal con efecto de pixelado y centrado */
+        .game-container {
+            width: 100%;
+            max-width: 650px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* Estilo para los Modals (Leaderboard, Info) */
+        #leaderboard, #infoPanel {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 90%;
+            max-width: 350px;
+            background-color: rgba(0, 0, 0, 0.9);
+            color: #f4d03f;
+            border: 4px solid #f4d03f;
+            padding: 20px;
+            font-size: 10px;
+            max-height: 90vh;
+            overflow-y: auto;
+            z-index: 50;
+            font-family: 'Press Start 2P', monospace; /* Aplicar fuente retro */
+        }
+    </style>
+</head>
+<body class="p-4">
+    
+    <div id="infoPanel" class="hidden">
+        <h3 class="info-title">GUÍA RÁPIDA</h3>
+        <div class="mb-3">
+            <h4 class="text-sm text-green-400 mb-1">✅ COGE (Puntos/Power-Up)</h4>
+            <div class="text-xs">
+                <div class="flex items-center mb-1">🍜 Fideo: +10 Puntos (x<span id="guideMultiplier">1</span>)</div>
+                <div class="flex items-center mb-1">❤️ Corazón: +1 Vida (Máx 6). (Máx 3 por nivel)</div>
+                <div class="flex items-center mb-1">🌟 Puntos X3: Triplica el valor de los fideos. (N2)</div>
+                <div class="flex items-center mb-1">😇 Inmunidad Total: Invulnerabilidad a todo. (N3)</div>
+                <div class="flex items-center mb-1">🌀 Aspiradora: Camión más grande.</div>
+                <div class="flex items-center mb-1">🛡️ Escudo: Resiste 1 golpe extra.</div>
+                <div class="flex items-center mb-1">🐌 Lento: Ralentiza objetos.</div>
+                <div class="flex items-center mb-1">👯 Cesta Doble: Recolecta fideos/vidas en modo espejo. (N4)</div>
+            </div>
+        </div>
+        <div>
+            <h4 class="text-sm text-red-400 mb-1">❌ EVITA (¡Daño!)</h4>
+            <div class="text-xs">
+                <div class="flex items-center mb-1">💣 Bomba: 1 Vida Menos.</div>
+                <div class="flex items-center mb-1">🧱 Ladrillo: 1 Vida Menos.</div>
+                <div class="flex items-center mb-1">🍜 Fideo Perdido: 1 Vida Menos.</div>
+            </div>
+        </div>
+        <button id="closeInfoButton" class="retro-button bg-gray-600 border-gray-700 hover:bg-gray-700 text-xs mt-4 w-full">CERRAR</button>
+    </div>
+    
+    <div id="leaderboard" class="hidden">
+        <h3 class="leaderboard-title">TOP Récords</h3>
+        <p class="text-xs text-yellow-400 mb-2">¡Todos los jugadores con nombre de usuario o perfil completo compiten aquí!</p>
+        <div id="leaderboardContent">
+            <p class="text-center text-xs">Cargando...</p>
+        </div>
+        <button id="closeLeaderboardButton" class="retro-button bg-gray-600 border-gray-700 hover:bg-gray-700 text-xs mt-4 w-full">CERRAR</button>
+    </div>
+
+
+    <div class="game-container text-center">
+        <h1 class="text-3xl mb-4 text-yellow-300 shadow-lg" style="text-shadow: 4px 4px #e74c3c;">ORIENTAL GAME FRIENDLY</h1>
+        
+        <div id="authScreen" class="p-6 bg-gray-800 border-4 border-yellow-500 rounded-lg max-w-sm mx-auto">
+            <h2 class="text-2xl mb-4 text-pink-400">ACCESO</h2>
+            <input type="email" id="emailInput" placeholder="EMAIL" class="retro-input mb-3" />
+            <input type="password" id="passwordInput" placeholder="CONTRASEÑA" class="retro-input mb-4" />
+            <button id="loginButton" class="retro-button w-full mb-2">INICIAR SESIÓN</button>
+            <button id="registerButton" class="retro-button bg-blue-500 border-blue-700 hover:bg-blue-700 w-full mb-2">REGISTRARSE</button>
+        
+            <button id="anonymousLoginButton" class="retro-button bg-green-500 border-green-700 hover:bg-green-700 w-full">JUGAR COMO INVITADO</button>
+            <p id="authMessage" class="mt-3 text-sm text-red-400"></p>
+        </div>
+        
+        <div id="profileScreen" class="hidden p-6 bg-gray-800 border-4 border-yellow-500 rounded-lg max-w-sm mx-auto">
+            <h2 class="text-2xl mb-4 text-pink-400">CREA TU NOMBRE DE JUGADOR</h2>
+            <p class="mb-4 text-sm">Ingresa tu nombre y apellido (o solo un nombre de fantasía) para competir en el Leaderboard.</p>
+            <input type="text" id="nameInput" placeholder="NOMBRE" class="retro-input mb-3" />
+            <input type="text" id="lastNameInput" placeholder="APELLIDO (Opcional)" class="retro-input mb-4" />
+            <button id="saveProfileButton" class="retro-button bg-green-500 border-green-700 hover:bg-green-700 w-full">GUARDAR Y JUGAR</button>
+            <p id="profileMessage" class="mt-3 text-sm text-red-400"></p>
+        </div>
+
+        <div id="loadingScreen" class="hidden mt-4">
+            <h2 class="text-2xl text-yellow-400">CARGANDO...</h2>
+            <p class="mt-2 text-sm">Preparando la máquina arcade.</p>
+        </div>
+        
+        <div id="gameScreens" class="hidden">
+            <div class="relative w-full" style="max-width: 400px; aspect-ratio: 4 / 3;">
+                
+                <div id="inGameScoreDisplay" class="absolute top-0 left-0 right-0 p-2 text-center text-xl text-yellow-300 pointer-events-none" style="text-shadow: 2px 2px #000; z-index: 10;">
+                    PUNTOS: <span id="currentInGameScore">0</span>
+                    <div class="flex justify-center items-center mt-1">
+                        <div id="livesDisplay" class="text-red-500 text-lg mr-4">
+                        </div>
+                        <div id="inGamePowerUpDisplay" class="text-base text-pink-400 font-bold" style="font-size: 10px;">
+                            </div>
+                    </div>
+                </div>
+              
+                <canvas id="gameCanvas" width="400" height="300"></canvas>
+            
+                <div id="levelTransitionScreen" class="absolute inset-0 flex flex-col items-center justify-center p-4 bg-black bg-opacity-80 hidden">
+                    <h2 id="transitionMessage" class="text-4xl text-green-500 mb-6" style="text-shadow: 2px 2px #000;">NIVEL SUPERADO</h2>
+                    <button id="nextLevelButton" class="retro-button text-xl hidden">CONTINUAR AL NIVEL <span id="nextLevelNumber"></span></button>
+                </div>
+
+                <div id="gameOverScreen" class="absolute inset-0 flex flex-col items-center justify-center p-4 bg-black bg-opacity-75 hidden">
+                    <h2 class="text-4xl text-red-500 mb-4" style="text-shadow: 2px 2px #000;">GAME OVER</h2>
+                    <button id="startButton" class="retro-button text-lg">REINTENTAR</button>
+                </div>
+            
+                <div id="startScreen" class="absolute inset-0 flex flex-col items-center justify-center p-4 bg-black bg-opacity-75 hidden">
+                    <p class="text-lg mb-4">Usa &larr; y &rarr; (o desliza el dedo) para moverte.</p>
+                    <p class="text-lg mb-4 text-red-400">¡Tienes <span id="initialLivesDisplay">3</span> vidas!</p>
+                    <button id="initialStartButton" class="retro-button text-xl">EMPEZAR</button>
+                </div>
+            </div>
+            
+            <div id="statsPanel" class="mt-4 p-3 bg-gray-800 border-4 border-yellow-500 rounded-lg text-sm grid grid-cols-2 gap-2 w-full" style="font-family: 'Press Start 2P', monospace; max-width: 400px;">
+                <div class="text-left">USUARIO: <span id="userDisplay" class="text-green-400">...</span></div>
+                <div class="text-right">NIVEL: <span id="levelDisplay" class="text-pink-400">1</span></div>
+                <div class="col-span-2 text-center text-yellow-400">MI RÉCORD: <span id="highScoreDisplay" class="text-pink-400">0</span></div>
+            </div>
+
+            <div class="mt-4 flex justify-center space-x-4 w-full" style="max-width: 400px;">
+                <button id="showInfoButton" class="retro-button bg-blue-500 border-blue-700 hover:bg-blue-700 text-sm">GUÍA</button>
+                <button id="showLeaderboardButton" class="retro-button bg-purple-500 border-purple-700 hover:bg-purple-700 text-sm">RÉCORDS</button>
+                <button id="logoutButton" class="retro-button bg-gray-600 border-gray-700 hover:bg-gray-700 text-sm">CERRAR SESIÓN</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        // === CONFIGURACIÓN GLOBAL DE FIREBASE ===
+        // CREDENCIALES ACTUALIZADAS Y APP ID MODIFICADO
+        const firebaseConfig = {
+            apiKey: "AIzaSyDvAkI_aBIiezkbSEwgdmpduaGKtw4XLOs",
+            authDomain: "controlceo-fdd05.firebaseapp.com",
+            projectId: "controlceo-fdd05",
+            storageBucket: "controlceo-fdd05.firebasestorage.app",
+            messagingSenderId: "207151362101",
+            appId: "1:207151362101:web:0f094beaf8159dfc55417c" 
+        };
+        // MODIFICACIÓN SOLICITADA: Usar el nuevo "artifact" para las colecciones (score oriental)
+        const appId = "score oriental"; // <--- MODIFICADO
+        // === FIREBASE IMPORTS ===
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, collection, query, limit, onSnapshot, orderBy } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        // === INICIALIZACIÓN DE FIREBASE ===
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+        
+        // Referencias a colecciones y documentos
+        // Ahora usando artifacts/score oriental/users/{userId}/data/game_stats
+        const getUserDocRef = (userId) => doc(db, `artifacts/${appId}/users/${userId}/data`, "game_stats");
+        // Colección pública para el Leaderboard
+        // Ahora usando artifacts/score oriental/public/data/leaderboard
+        const LEADERBOARD_COLLECTION = `artifacts/${appId}/public/data/leaderboard`;
+        // === CONFIGURACIÓN DEL JUEGO ===
+        const CANVAS_WIDTH = 400;
+        const CANVAS_HEIGHT = 300;
+        const PLAYER_SIZE = 30;
+        const OBJECT_SIZE = 25;
+        const PLAYER_INITIAL_LIVES = 3; 
+        const PLAYER_MAX_LIVES = 6;
+        const INVULNERABILITY_DURATION = 5000; 
+        const SHIELD_BONUS_LIFE = 1; 
+
+        // NUEVAS CONSTANTES DE NIVEL
+        const SCORE_TO_LEVEL_UP = 250; // <--- MODIFICACIÓN: Reducción de dificultad (Antes 300)
+        // MODIFICACIÓN: Nivel 5 es el final e infinito
+        const MAX_LEVEL = 5; // <--- MODIFICADO (Máx Nivel alcanzable es 4, Nivel 5 es el infinito)
+        const BASE_SPAWN_INTERVAL_MS = 1000;
+        const BASE_GAME_SPEED = 1.5;
+        const MAX_HEARTS_PER_LEVEL = 3; 
+        const HEART_SPAWN_INTERVAL_MS = 15000;
+        // Elementos del DOM
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const highScoreDisplay = document.getElementById('highScoreDisplay');
+        const inGamePowerUpDisplay = document.getElementById('inGamePowerUpDisplay');
+        const startScreen = document.getElementById('startScreen');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+        const startButton = document.getElementById('startButton');
+        const initialStartButton = document.getElementById('initialStartButton');
+        const gameScreens = document.getElementById('gameScreens');
+        const userDisplay = document.getElementById('userDisplay');
+        const levelDisplay = document.getElementById('levelDisplay');
+        const currentInGameScore = document.getElementById('currentInGameScore');
+        const livesDisplay = document.getElementById('livesDisplay'); 
+        const initialLivesDisplay = document.getElementById('initialLivesDisplay');
+        
+        const levelTransitionScreen = document.getElementById('levelTransitionScreen');
+        const transitionMessage = document.getElementById('transitionMessage');
+        const nextLevelButton = document.getElementById('nextLevelButton');
+        const nextLevelNumber = document.getElementById('nextLevelNumber');
+        
+        // Elementos de autenticación y perfil
+        const authScreen = document.getElementById('authScreen');
+        const emailInput = document.getElementById('emailInput');
+        const passwordInput = document.getElementById('passwordInput');
+        const loginButton = document.getElementById('loginButton');
+        const registerButton = document.getElementById('registerButton');
+        const anonymousLoginButton = document.getElementById('anonymousLoginButton');
+        const logoutButton = document.getElementById('logoutButton');
+        const authMessage = document.getElementById('authMessage');
+        // Usuario Registrado / Invitado (UNIFICADO)
+        const profileScreen = document.getElementById('profileScreen');
+        const nameInput = document.getElementById('nameInput');
+        const lastNameInput = document.getElementById('lastNameInput');
+        const saveProfileButton = document.getElementById('saveProfileButton');
+        const profileMessage = document.getElementById('profileMessage');
+        // Modals
+        const leaderboard = document.getElementById('leaderboard');
+        const leaderboardContent = document.getElementById('leaderboardContent');
+        const infoPanel = document.getElementById('infoPanel');
+        const showInfoButton = document.getElementById('showInfoButton');
+        const showLeaderboardButton = document.getElementById('showLeaderboardButton');
+        const closeInfoButton = document.getElementById('closeInfoButton');
+        const closeLeaderboardButton = document.getElementById('closeLeaderboardButton');
+        // Configuración inicial del Canvas
+        canvas.width = CANVAS_WIDTH;
+        canvas.height = CANVAS_HEIGHT;
+        ctx.imageSmoothingEnabled = false;
+
+        // === ESTADO GLOBAL DEL JUEGO ===
+        let score = 0;
+        let highScore = 0;
+        let isPlaying = false;
+        let currentLevel = 1;
+        let player;
+        let fallingObjects = [];
+        let keys = {};
+        let lastSpawnTime = 0;
+        let animationFrameId;
+        let userId = null; 
+        let userName = null;
+        let scoreMultiplier = 1; 
+        
+        // Estado de Vidas y Power-Ups
+        let playerLives = PLAYER_INITIAL_LIVES;
+        let heartsSpawnedThisLevel = 0; 
+        let lastHeartSpawnTime = 0; 
+        let activePowerUp = null;
+        let powerUpEndTime = 0;
+        const POWER_UP_DURATION = 5000;
+        // Estado de control de flujo
+        let isPausedByTransition = false;
+        // Estado para el control táctil
+        let touchX = null;
+        // Lógica de Autenticación y Leaderboard (funciones auxiliares)
+        
+        function setAuthMessage(message, isError = false) {
+            authMessage.textContent = message;
+            authMessage.className = `mt-3 text-sm ${isError ? 'text-red-400' : 'text-green-400'}`;
+        }
+        
+        function setProfileMessage(message, isError = false, targetElement) {
+            targetElement.textContent = message;
+            targetElement.className = `mt-3 text-sm ${isError ? 'text-red-400' : 'text-green-400'}`;
+        }
+
+        async function loadUserHighScore() {
+            if (!userId) return;
+            try {
+                const docRef = getUserDocRef(userId);
+                const docSnap = await getDoc(docRef);
+
+                if (docSnap.exists()) {
+                    const data = docSnap.data();
+                    highScore = data.highScore || 0;
+                } else {
+                    await setDoc(docRef, { highScore: 0 });
+                    highScore = 0;
+                }
+                playerLives = PLAYER_INITIAL_LIVES;
+                updateHighScore(highScore);
+            } catch (error) {
+                console.error("Error al cargar el High Score:", error);
+            }
+        }
+        
+        async function saveUserStats() {
+             if (!userId) return;
+             try {
+                 const docRef = getUserDocRef(userId);
+                 const data = { 
+                     highScore: highScore,
+                 };
+                 await setDoc(docRef, data, { merge: true });
+             } catch (error) {
+                 console.error("Error al guardar High Score personal:", error);
+             }
+        }
+
+        function loadUserName() {
+            const user = auth.currentUser;
+            if (user) {
+                if (user.displayName) {
+                    userName = user.displayName;
+                } else {
+                    return false; // Forzar a ir a profileScreen si no hay display name
+                }
+                
+                // Mostrar el display name, añadiendo "Invitado" si es anónimo.
+                const userPrefix = user.isAnonymous ? 'Invitado/' : '';
+                userDisplay.textContent = userPrefix + userName;
+                return true;
+            }
+            return false;
+        }
+        
+        async function savePublicRecord(score) {
+            // Se asegura que se utilice el último 'userName' cargado.
+            if (!userId || !userName || score <= 0) {
+                 return;
+            }
+            try {
+                const docRef = doc(db, LEADERBOARD_COLLECTION, userId);
+                const docSnap = await getDoc(docRef);
+                const currentPublicScore = docSnap.exists() ? docSnap.data().score : 0;
+                if (score > currentPublicScore) {
+                    await setDoc(docRef, {
+                        userId: userId,
+                        userName: userName, // Usa el userName que se configuró en loadUserName/saveProfileButton
+                        score: score,
+                        timestamp: Date.now()
+                    }, { merge: true });
+                }
+            } catch (error) {
+                console.error("Error al guardar récord público:", error);
+            }
+        }
+        
+        // Leaderboard listener (actualiza en tiempo real)
+        const q = query(collection(db, LEADERBOARD_COLLECTION), orderBy("score", "desc"), limit(10));
+        onSnapshot(q, (snapshot) => {
+            const records = [];
+            snapshot.forEach((doc) => {
+                records.push(doc.data());
+            });
+            renderLeaderboard(records); 
+        }, (error) => {
+            console.error("Error al escuchar el Leaderboard:", error);
+            leaderboardContent.innerHTML = '<p class="text-center text-xs text-red-400">Error al cargar la clasificación.</p>';
+        });
+        function renderLeaderboard(records) {
+            leaderboardContent.innerHTML = '';
+            if (records.length === 0) {
+                 leaderboardContent.innerHTML = '<p class="text-center text-xs">Sé el primero en el Leaderboard!</p>';
+                return;
+            }
+            
+            records.forEach((record, index) => {
+                const isCurrentUser = record.userId === userId;
+                const item = document.createElement('div');
+                item.className = 'flex justify-between items-center py-1 border-b border-gray-700 last:border-b-0';
+                
+                
+                const name = record.userName.length > 20 ? record.userName.substring(0, 19) + '...' : record.userName;
+
+                const nameClass = isCurrentUser ? 'text-pink-400 font-bold' : '';
+
+                item.innerHTML = `
+                    <span class="${nameClass}">${index + 1}. ${name}</span>
+                    <span class="${nameClass}">${record.score}</span>
+                `;
+                leaderboardContent.appendChild(item);
+            });
+        }
+        
+        // Manejadores de Eventos de Auth
+        loginButton.addEventListener('click', async () => {
+            const email = emailInput.value;
+            const password = passwordInput.value;
+            if (!email || !password) {
+                setAuthMessage("Ingresa email y contraseña.", true);
+                return;
+            }
+            setAuthMessage("Iniciando sesión...");
+            try {
+                await signInWithEmailAndPassword(auth, email, password);
+                setAuthMessage("");
+            } catch (error) {
+                // Mejora: Mostrar código de error de Firebase
+                setAuthMessage("Error de sesión: " + (error.message.includes('user-not-found') ? 'Usuario no encontrado' : 'Credenciales inválidas') + ` (Código: ${error.code})`, true);
+            }
+        });
+        registerButton.addEventListener('click', async () => {
+            const email = emailInput.value;
+            const password = passwordInput.value;
+            if (password.length < 6) {
+                setAuthMessage("La contraseña debe tener al menos 6 caracteres.", true);
+                return;
+            }
+            setAuthMessage("Registrando usuario...");
+            try {
+                await createUserWithEmailAndPassword(auth, email, password);
+            } catch (error) {
+                // Mejora: Mostrar código de error de Firebase
+                setAuthMessage("Error de registro: " + (error.message.includes('email-already-in-use') ? 'El email ya está registrado' : 'Error desconocido') + ` (Código: ${error.code})`, true);
+            }
+        });
+        anonymousLoginButton.addEventListener('click', async () => {
+            setAuthMessage("Iniciando sesión como invitado...");
+            try {
+                await signInAnonymously(auth); 
+            } catch (error) {
+                // Mejora: Mostrar código de error de Firebase
+                setAuthMessage("Error al iniciar como invitado. Verifica que la Autenticación Anónima esté habilitada en la consola de Firebase." + ` (Código: ${error.code})`, true);
+            }
+        });
+        saveProfileButton.addEventListener('click', async () => { 
+             const name = nameInput.value.trim();
+             const lastName = lastNameInput.value.trim();
+             // Permitir solo el nombre si el apellido está vacío
+             const displayName = (name + (lastName ? " " + lastName : "")).trim(); 
+            
+            
+             if (displayName.length < 3) {
+                 setProfileMessage("Por favor, ingresa tu nombre de jugador (mínimo 3 caracteres).", true, profileMessage);
+                 return;
+             }
+
+             try {
+                const user = auth.currentUser;
+                 
+                 await updateProfile(user, { displayName: displayName });
+                
+                 // Recargar el nombre después de guardar
+                 loadUserName(); 
+
+                 profileScreen.classList.add('hidden');
+                 gameScreens.classList.remove('hidden');
+                 startScreen.classList.remove('hidden');
+                
+             } catch (error) {
+               
+                setProfileMessage("Error al guardar perfil. Intenta de nuevo.", true, profileMessage);
+             }
+        });
+        
+        // Función de cierre de sesión
+        logoutButton.addEventListener('click', async () => {
+            try {
+                await signOut(auth);
+            } catch (error) {
+                console.error("Error al cerrar sesión:", error);
+            }
+        });
+        
+        // Listener de estado de autenticación (CRÍTICO)
+        onAuthStateChanged(auth, (user) => {
+            loadingScreen.classList.add('hidden');
+            infoPanel.classList.add('hidden');
+            leaderboard.classList.add('hidden');
+            
+            if (user) {
+                userId = user.uid;
+                authScreen.classList.add('hidden');
+                
+                // Carga el high score y resetea las vidas a 3
+                loadUserHighScore().then(() => {
+                    // Si ya tiene nombre de display
+                    if (loadUserName()) { 
+                        profileScreen.classList.add('hidden');
+                        gameScreens.classList.remove('hidden');
+                        startScreen.classList.remove('hidden');
+                        initialLivesDisplay.textContent = PLAYER_INITIAL_LIVES; 
+                        setAuthMessage("");
+                    } else {
+                        // Si no tiene nombre (anónimo o registrado), va a profileScreen
+                        profileScreen.classList.remove('hidden');
+                        gameScreens.classList.add('hidden');
+                    }
+                });
+            } else {
+                // Usuario desconectado
+                gameScreens.classList.add('hidden');
+                profileScreen.classList.add('hidden');
+                authScreen.classList.remove('hidden');
+                userId = null;
+                userName = null;
+                highScore = 0;
+                playerLives = PLAYER_INITIAL_LIVES; // Resetear vidas
+                initialLivesDisplay.textContent = playerLives;
+                updateHighScore(0);
+                setAuthMessage("Por favor, inicia sesión o juega como invitado.", true);
+            }
+        });
+        // === CONFIGURACIÓN DE AUDIO (TONE.JS) ===
+        const synth = new Tone.PolySynth(Tone.Synth, { oscillator: { type: "square" }, envelope: { release: 0.1 } }).toDestination();
+        const noise = new Tone.NoiseSynth({ noise: { type: "white" }, envelope: { attack: 0.005, decay: 0.1, sustain: 0, release: 0.05 } }).toDestination();
+        const metal = new Tone.MetalSynth().toDestination();
+
+        function playCollectSound() { synth.triggerAttackRelease(["C5", "G5"], "16n"); }
+        function playHitSound() { noise.triggerAttackRelease("8n", Tone.now(), 0.5); metal.triggerAttackRelease("4n", Tone.now() + 0.1, 0.5); }
+        function playPowerUpSound() { synth.triggerAttackRelease(["C6", "E6", "G6", "C7"], "16n"); }
+        function playShieldBlockSound() { synth.triggerAttackRelease(["D3", "A3"], "8n", Tone.now(), 0.8); }
+        function playGameOverSound() { synth.triggerAttackRelease(["C3", "G#2", "F2"], "2n"); noise.triggerAttackRelease("2n", Tone.now(), 1.0); }
+
+
+        // === IMPLEMENTACIÓN DE POWER-UPS ===
+        const powerUps = {
+            'vacuum': {
+                symbol: '🌀',
+                color: '#3498db',
+                name: 'ASPIRADORA DE FIDEO', 
+                effect: () => { player.width = PLAYER_SIZE * 2; },
+                cleanup: () => { player.width = PLAYER_SIZE; }
+            },
+            'shield': {
+                symbol: '🛡️',
+                color: '#2ecc71',
+                name: 'ESCUDO DE IMPACTO', 
+                effect: () => { player.lives += SHIELD_BONUS_LIFE; }, 
+                cleanup: () => { 
+                    player.lives = playerLives;
+                } 
+            },
+            'slow': {
+                symbol: '🐌',
+                color: '#f1c40f',
+                name: 'TIEMPO LENTO', 
+                effect: () => {}, 
+                cleanup: () => {}
+            },
+            'x3': {
+                symbol: '🌟',
+                color: '#ff5722',
+                name: 'PUNTOS TRIPLES', 
+                effect: () => { scoreMultiplier = 3; },
+                cleanup: () => { scoreMultiplier = 1; }
+            },
+            'invulnerable': { // NUEVO: INMUNIDAD TOTAL
+                symbol: '😇',
+                color: '#f39c12',
+                name: 'INMUNIDAD TOTAL',
+                effect: () => { 
+                    player.isInvulnerable = true;
+                    player.invulnerabilityEndTime = Date.now() + POWER_UP_DURATION;
+                },
+                cleanup: () => { 
+                    player.isInvulnerable = false;
+                    player.invulnerabilityEndTime = 0;
+                }
+            },
+            'doubleBasket': { // <--- MODIFICACIÓN: Nuevo Power-Up Cesta Doble
+                symbol: '👯',
+                color: '#8e44ad',
+                name: 'CESTA DOBLE',
+                effect: () => { 
+                    player.hasMirrorBasket = true;
+                },
+                cleanup: () => { 
+                    player.hasMirrorBasket = false;
+                }
+            }
+        };
+        const objectSymbols = {
+            'fideo': '🍜', // <--- MODIFICADO: Fideo
+            'bomb': '💣',
+            'stone': '🧱',
+            'heart': '❤️', 
+            // Eliminados obstáculos de Nivel 5-7
+        };
+        // Lista de todos los objetos peligrosos (para colisión)
+        const allObstacles = ['bomb', 'stone']; // <--- MODIFICADO: Solo quedan bomba y ladrillo
+        // Función para actualizar los corazones en el HTML
+        function updateLivesDisplay() {
+            const hasShield = activePowerUp === 'shield' && player.lives > playerLives;
+            const extraIndicator = hasShield ? ' 🛡️' : '';
+            
+            livesDisplay.innerHTML = '❤️ '.repeat(playerLives) + extraIndicator;
+        }
+
+        // === CLASES DE ENTIDADES ===
+
+        class Player {
+            constructor(x, y, size, initialLives) {
+                this.x = x;
+                this.y = y;
+                this.width = size;
+                this.height = size;
+                this.speed = 4;
+                this.lives = initialLives;
+                // isInvulnerable se usa para: a) Power-up Inmunidad Total, b) Post-hit grace period
+                this.isInvulnerable = false;
+                this.invulnerabilityEndTime = 0; 
+                this.hasMirrorBasket = false; // <--- MODIFICACIÓN: Propiedad para Cesta Doble
+            }
+
+            draw() {
+                // El efecto de parpadeo de invulnerabilidad
+                const isFlashing = this.isInvulnerable && Date.now() < this.invulnerabilityEndTime && Math.floor(Date.now() / 100) % 2 === 0;
+                // Si la invulnerabilidad es activa (por power-up o post-hit) y está en el ciclo de parpadeo, no dibujar.
+                if (isFlashing) {
+                    return;
+                }
+
+                // Usar la fuente pixelada para el renderizado del canvas
+                ctx.font = `${this.height}px 'Press Start 2P', monospace`;
+                ctx.textAlign = 'center';
+                
+                // MODIFICACIÓN: Personaje ahora es un Camión (🚚) en todos los niveles
+                let emoji = '🚚'; 
+
+                ctx.fillText(emoji, this.x + this.width / 2, this.y + this.height * 0.9);
+                // Dibujar el efecto del escudo 
+                if (this.lives > playerLives && activePowerUp === 'shield') {
+                    ctx.fillStyle = 'rgba(46, 204, 113, 0.4)';
+                    ctx.fillRect(this.x, this.y, this.width, this.height);
+                    ctx.fillStyle = '#2ecc71';
+                    ctx.fillRect(this.x, this.y, this.width, 3);
+                    ctx.fillRect(this.x, this.y + this.height - 3, this.width, 3);
+                }
+            }
+
+            update() {
+                // Control de movimiento 
+                if (keys['ArrowLeft'] || keys['a']) {
+                    this.x -= this.speed;
+                }
+                if (keys['ArrowRight'] || keys['d']) {
+                    this.x += this.speed;
+                }
+                if (touchX !== null) {
+                    const targetX = touchX - this.width / 2;
+                    const dx = targetX - this.x;
+                    if (Math.abs(dx) > this.speed) {
+                        this.x += Math.sign(dx) * this.speed;
+                    } else {
+                        this.x = targetX;
+                    }
+                }
+
+                // Si la invulnerabilidad actual *no* es por power-up, chequear el tiempo de gracia post-hit.
+                if (activePowerUp !== 'invulnerable' && this.isInvulnerable && Date.now() > this.invulnerabilityEndTime) {
+                    this.isInvulnerable = false;
+                }
+
+                // Si la invulnerabilidad *es* por power-up, se gestiona en checkPowerUpExpiry.
+                if (this.x < 0) this.x = 0;
+                if (this.x + this.width > CANVAS_WIDTH) this.x = CANVAS_WIDTH - this.width;
+            }
+        }
+
+        class FallingObject {
+            // ... (Clase FallingObject sin cambios)
+            constructor(x, y, type, speed) {
+                this.x = x;
+                this.y = y;
+                this.width = OBJECT_SIZE;
+                this.height = OBJECT_SIZE;
+                this.type = type;
+                this.speed = speed;
+            }
+
+            getSymbol() {
+                if (powerUps[this.type]) {
+                    return powerUps[this.type].symbol;
+                }
+                // Si es un fideo, usa 'fideo'
+                if (this.type === 'donut') return objectSymbols['fideo'];
+                
+                return objectSymbols[this.type] || '❓';
+            }
+
+            draw() {
+                // Usar la fuente pixelada para el renderizado del canvas
+                ctx.font = `${this.height}px 'Press Start 2P', monospace`;
+                ctx.textAlign = 'center';
+
+                // Distinción visual: Power-Ups tienen fondo de color.
+                if (powerUps[this.type]) {
+                    ctx.fillStyle = powerUps[this.type].color;
+                    ctx.fillRect(this.x, this.y, this.width, this.height);
+                }
+                // Dibuja un aura para los corazones
+                if (this.type === 'heart') {
+                    ctx.fillStyle = 'rgba(255, 0, 0, 0.3)';
+                    ctx.fillRect(this.x, this.y, this.width, this.height);
+                }
+
+                ctx.fillText(this.getSymbol(), this.x + this.width / 2, this.y + this.height * 0.9);
+            }
+
+            update() {
+                let currentSpeed = this.speed;
+                // LÓGICA DE LENTITUD
+                if (activePowerUp === 'slow' && Date.now() < powerUpEndTime) {
+                    currentSpeed *= 0.5;
+                }
+
+                this.y += currentSpeed;
+                // Si es 'donut' (ahora fideo) y tiene aspiradora, se mueve al jugador
+                if (activePowerUp === 'vacuum' && Date.now() < powerUpEndTime && (this.type === 'donut' || this.type === 'fideo')) {
+                    const playerCenterX = player.x + player.width / 2;
+                    const objectCenterX = this.x + this.width / 2;
+                    const diffX = playerCenterX - objectCenterX;
+
+                    this.x += Math.sign(diffX) * 2;
+                }
+            }
+        }
+
+        // === LÓGICA DEL JUEGO ===
+        
+        // Función base que define el multiplicador de dificultad por nivel
+        function getLevelBaseFactor(level) {
+            // <--- MODIFICACIÓN: Reducción de dificultad (0.15 a 0.10)
+            return 1 + (level - 1) * 0.10;
+        }
+
+
+        function startNewLevel(level) {
+            if (!userId || !userName) {
+                // Forzar la creación de nombre si aún no lo tiene
+                profileScreen.classList.remove('hidden');
+                gameScreens.classList.add('hidden');
+                return;
+            }
+            if (Tone.context.state !== 'running') {
+                Tone.start();
+            }
+
+            currentLevel = level;
+            levelDisplay.textContent = currentLevel;
+            // CORRECCIÓN SOLICITADA: Score solo se reinicia en Nivel 1 (inicio de partida)
+            if (level === 1) { 
+                score = 0;
+                playerLives = PLAYER_INITIAL_LIVES; 
+                updateHighScore(highScore);
+            }
+            
+            isPlaying = true;
+            // Reinicia jugador, objetos y estado
+            // Nota: player.lives siempre se ajusta a playerLives (la vida actual del juego)
+            player = new Player(CANVAS_WIDTH / 2 - PLAYER_SIZE / 2, CANVAS_HEIGHT - PLAYER_SIZE - 10, PLAYER_SIZE, playerLives);
+            fallingObjects = [];
+            lastSpawnTime = 0;
+            
+            // Resetear contadores de nivel
+            heartsSpawnedThisLevel = 0;
+            lastHeartSpawnTime = 0; 
+            
+            // Limpiar Power-Up si existía
+            if (activePowerUp) {
+                powerUps[activePowerUp].cleanup();
+            }
+            activePowerUp = null;
+            powerUpEndTime = 0;
+            scoreMultiplier = 1; 
+            player.isInvulnerable = false;
+            // Reiniciar el estado del power-up de Cesta Doble
+            player.hasMirrorBasket = false; // <--- MODIFICACIÓN
+            touchX = null;
+            
+            // Limpiar Power-Up Display
+            inGamePowerUpDisplay.textContent = '';
+            // Actualizar display de vidas y multiplicador
+            updateLivesDisplay();
+            document.getElementById('guideMultiplier').textContent = scoreMultiplier;
+            initialLivesDisplay.textContent = playerLives;
+            
+            // Oculta pantallas de menú
+            startScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            levelTransitionScreen.classList.add('hidden');
+            
+            document.getElementById('statsPanel').classList.remove('hidden');
+            
+            // Configuración visual del Nivel (Solo Arcade)
+            // Se eliminan los niveles 5-7 (Carretera) y 8 (Casa)
+            
+            // Niveles 1-5 (Arcade/Infinito)
+            canvas.style.borderColor = '#f4d03f'; // Arcade
+            canvas.style.backgroundColor = '#2c3e50'; // Cielo oscuro pixeleado
+            
+            canvas.style.boxShadow = '0 0 20px rgba(244, 208, 63, 0.7), inset 0 0 10px rgba(255, 255, 255, 0.5)';
+            // Muestra el número de nivel brevemente y PAUSA EL JUEGO
+            if (level > 1) {
+                isPausedByTransition = true;
+                transitionMessage.textContent = `NIVEL ${level}`;
+                nextLevelButton.classList.add('hidden');
+                levelTransitionScreen.classList.remove('hidden');
+                
+                // Si es el nivel final, se mantiene la pantalla de transición hasta que el usuario pulse continuar
+                if (level === MAX_LEVEL) {
+                     transitionMessage.textContent = '¡NIVEL FINAL ALCANZADO! (INFINITO)';
+                     nextLevelButton.classList.remove('hidden');
+                } else {
+                    setTimeout(() => {
+                        levelTransitionScreen.classList.add('hidden');
+                        isPausedByTransition = false; 
+                    }, 1500);
+                }
+                
+            } else {
+                 isPausedByTransition = false;
+            }
+
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+            }
+            gameLoop(0);
+        }
+
+        function initGame() {
+            startNewLevel(1);
+        }
+
+        function levelUp() {
+            isPlaying = false;
+            cancelAnimationFrame(animationFrameId);
+
+            // Limpiar power-up activo
+            if (activePowerUp) {
+                powerUps[activePowerUp].cleanup();
+                activePowerUp = null;
+                inGamePowerUpDisplay.textContent = ''; 
+            }
+            scoreMultiplier = 1;
+            player.hasMirrorBasket = false; // <--- MODIFICACIÓN: Limpiar estado de Cesta Doble
+            
+            // MODIFICACIÓN: Nivel máximo es 4 (el siguiente es MAX_LEVEL = 5)
+            if (currentLevel >= MAX_LEVEL - 1) { // LLegó al Nivel 4 (el anterior al infinito)
+                
+                transitionMessage.textContent = '¡NIVEL FINAL (INFINITO) ALCANZADO!';
+                nextLevelButton.textContent = 'COMENZAR NIVEL FINAL (INFINITO)';
+                nextLevelButton.onclick = () => startNewLevel(MAX_LEVEL); // Inicia el Nivel 5
+
+                if (score > highScore) {
+                    updateHighScore(score);
+                    saveUserStats(); 
+                }
+                
+                savePublicRecord(score); // Guardar récord público
+
+                
+            } else {
+                currentLevel++;
+                
+                transitionMessage.textContent = 'NIVEL SUPERADO';
+                transitionMessage.classList.add('text-green-500');
+
+                nextLevelNumber.textContent = currentLevel;
+                nextLevelButton.textContent = `CONTINUAR AL NIVEL ${currentLevel}`;
+                nextLevelButton.onclick = () => startNewLevel(currentLevel);
+            }
+            
+            levelTransitionScreen.classList.remove('hidden');
+            nextLevelButton.classList.remove('hidden');
+        }
+
+
+        function updateHighScore(newScore) {
+            if (newScore > highScore) {
+                highScore = newScore;
+            }
+            highScoreDisplay.textContent = highScore;
+        }
+
+        function spawnObject(currentTime) {
+            
+            // === LÓGICA DE DIFICULTAD CORREGIDA (Capping para L1-L4) ===
+            let totalDifficultyMultiplier;
+            const levelFactor = getLevelBaseFactor(currentLevel);
+            
+            if (currentLevel < MAX_LEVEL) { // Niveles 1-4: Dificultad escalada y CAPPED por score
+                let scoreFactor = 1 + Math.floor(score / 150) * 0.1;
+                // Capping del score factor a 2.0 (doble de dificultad)
+                scoreFactor = Math.min(scoreFactor, 2.0); 
+                
+                totalDifficultyMultiplier = levelFactor * scoreFactor;
+            } else { // Nivel 5 (Infinito): Dificultad escalada más lentamente y uncapped, pero base mayor
+                // Aumentar levemente la dificultad base para Nivel 5 infinito
+                const level5BaseFactor = getLevelBaseFactor(4) * 1.1; // Ligeramente más difícil que L4
+                const scoreFactor = 1 + Math.floor(score / 250) * 0.1; // Score factor aumenta cada 250 puntos (más rápido que el original)
+                totalDifficultyMultiplier = level5BaseFactor * scoreFactor;
+            }
+            // === FIN LÓGICA DE DIFICULTAD ===
+            
+            const timeElapsed = currentTime - lastSpawnTime;
+            const spawnInterval = BASE_SPAWN_INTERVAL_MS / totalDifficultyMultiplier; 
+            
+            // Lógica de spawn de Corazón (intervalo y límite)
+            if (playerLives < PLAYER_MAX_LIVES && heartsSpawnedThisLevel < MAX_HEARTS_PER_LEVEL && currentTime - lastHeartSpawnTime > HEART_SPAWN_INTERVAL_MS) {
+                const x = Math.random() * (CANVAS_WIDTH - OBJECT_SIZE);
+                const speed = BASE_GAME_SPEED * totalDifficultyMultiplier * 0.9;
+                
+                fallingObjects.push(new FallingObject(x, -OBJECT_SIZE, 'heart', speed));
+                heartsSpawnedThisLevel++;
+                lastHeartSpawnTime = currentTime; // Actualiza el tiempo con el valor de rAF
+                return;
+            }
+
+
+            if (timeElapsed > spawnInterval) {
+                lastSpawnTime = currentTime;
+                const x = Math.random() * (CANVAS_WIDTH - OBJECT_SIZE);
+                const speed = BASE_GAME_SPEED * totalDifficultyMultiplier * 0.9;
+                let objectType = 'donut'; // Ahora 'fideo'
+                const rand = Math.random();
+
+                let powerUpChance = currentLevel >= 2 ? 0.15 : 0.08;
+                // === LÓGICA DE SPAWN PARA TODOS LOS NIVELES ===
+                if (score > 100) {
+                    // 1. Power-Ups (Max 15% chance)
+                    if (rand < powerUpChance) { 
+                        let availablePowerUps = ['vacuum', 'shield', 'slow'];
+                        if (currentLevel >= 2 || currentLevel === MAX_LEVEL) { // Power-Ups X3 y Invul disponibles desde Nivel 2, o en infinito
+                            availablePowerUps.push('x3');
+                        }
+                        if (currentLevel >= 3 || currentLevel === MAX_LEVEL) {
+                            availablePowerUps.push('invulnerable'); 
+                        }
+                        if (currentLevel >= 4 || currentLevel === MAX_LEVEL) { // <--- MODIFICACIÓN: Cesta Doble desde Nivel 4
+                            availablePowerUps.push('doubleBasket'); 
+                        }
+                        
+                        objectType = availablePowerUps[Math.floor(Math.random() * availablePowerUps.length)];
+                    } 
+                    // 2. Peligros: (Bomba o Ladrillo)
+                    else {
+                        // Max Probabilidad No-Dona (80% para asegurar 20% de donas MINIMO)
+                        const MAX_NON_DONUT_CHANCE = 0.80; 
+                        
+                        // Espacio para Peligros: Máximo que puede ocupar el peligro (ej. 0.80 - 0.15 = 0.65)
+                        const maxDangerFill = MAX_NON_DONUT_CHANCE - powerUpChance; 
+                        
+                        // Aumento del peligro con el score. (Llega al máximo a los 6000 puntos para L1-L4)
+                        // <--- MODIFICACIÓN: Aumento scoreMaxPoints de 4000 a 6000 para escalar dificultad más lento
+                        let scoreMaxPoints = currentLevel === MAX_LEVEL ? 8000 : 6000; 
+                        let scoreDangerIncrease = Math.min(maxDangerFill, maxDangerFill * (score / scoreMaxPoints));
+                        
+                        // Umbral de Peligro (si rand es menor que esto, cae un peligro)
+                        let dangerThreshold = powerUpChance + scoreDangerIncrease;
+
+                        if (rand < dangerThreshold) {
+                            let dangerTypes = ['bomb', 'stone']; // Solo bomba y ladrillo
+                            objectType = dangerTypes[Math.floor(Math.random() * dangerTypes.length)];
+                        }
+                        // else, objectType permanece 'donut' (ahora 'fideo')
+                    }
+                }
+
+                fallingObjects.push(new FallingObject(x, -OBJECT_SIZE, objectType, speed));
+            }
+        }
+
+        function checkCollisions(object, index) {
+            
+            // Si el power-up de inmunidad total está activo, ignorar colisiones de peligro y donas perdidas.
+            const isFullyInvulnerable = activePowerUp === 'invulnerable' && Date.now() < powerUpEndTime;
+            // Objeto fuera de la pantalla (pérdida)
+            if (object.y > CANVAS_HEIGHT) {
+                // Si es una dona (fideo) y se pierde
+                if (object.type === 'donut' || object.type === 'fideo') { // Verificamos 'donut' por si acaso, pero 'fideo' es el tipo ahora
+                    
+                    if (isFullyInvulnerable) { // Inmunidad Total: No pierdes vida.
+                        fallingObjects.splice(index, 1); 
+                        return true;
+                    }
+                    
+                    if (player.isInvulnerable) { // Invulnerabilidad post-hit: No pierdes vida.
+                        fallingObjects.splice(index, 1); 
+                        return true;
+                    }
+
+                    player.lives--;
+                    playerLives = Math.max(0, playerLives - 1); 
+                    updateLivesDisplay();
+                    playHitSound();
+                    
+                    if (player.lives <= 0) {
+                         gameOver();
+                    } else {
+                        player.isInvulnerable = true;
+                        player.invulnerabilityEndTime = Date.now() + INVULNERABILITY_DURATION; 
+                        player.x = CANVAS_WIDTH / 2 - player.width / 2;
+                        if (activePowerUp === 'shield') {
+                            powerUps['shield'].cleanup();
+                            activePowerUp = null;
+                            inGamePowerUpDisplay.textContent = ''; 
+                        }
+                    }
+                    fallingObjects.splice(index, 1);
+                    return true;
+                }
+                
+                fallingObjects.splice(index, 1);
+                return true;
+            }
+            
+            // Colisión con el jugador (Cesta Principal)
+            if (
+                object.x < player.x + player.width &&
+                object.x + object.width > player.x &&
+                object.y < player.y + player.height &&
+                object.y + object.height > player.y
+            ) {
+                handleHit(object, index, isFullyInvulnerable);
+                return true;
+            }
+
+            // <--- MODIFICACIÓN: Colisión con la CESTA DOBLE (Espejo)
+            if (player.hasMirrorBasket && (object.type === 'donut' || object.type === 'fideo' || object.type === 'heart')) {
+                const mirrorX = CANVAS_WIDTH - player.x - player.width; // Posición espejo
+                
+                if (
+                    object.x < mirrorX + player.width &&
+                    object.x + object.width > mirrorX &&
+                    object.y < player.y + player.height &&
+                    object.y + object.height > player.y
+                ) {
+                    // La cesta espejo SÓLO recoge fideos y vidas, NO se ve afectada por peligros.
+                    if (object.type === 'donut' || object.type === 'fideo') {
+                         score += 10 * scoreMultiplier;
+                         updateHighScore(score);
+                         playCollectSound();
+                    } else if (object.type === 'heart') {
+                        if (playerLives < PLAYER_MAX_LIVES) {
+                            playerLives++;
+                            player.lives = playerLives; 
+                            if(activePowerUp === 'shield') {
+                                player.lives += SHIELD_BONUS_LIFE;
+                            }
+                            updateLivesDisplay();
+                            playPowerUpSound();
+                        } else {
+                            score += 20 * scoreMultiplier;
+                            updateHighScore(score);
+                            playCollectSound(); 
+                        }
+                    }
+                    fallingObjects.splice(index, 1);
+                    return true;
+                }
+            }
+            // FIN MODIFICACIÓN: Colisión Cesta Doble
+
+            return false;
+        }
+
+        function handleHit(object, index, isFullyInvulnerable) {
+            fallingObjects.splice(index, 1);
+            if (object.type === 'donut' || object.type === 'fideo') { // <--- MODIFICADO: fideo/donut
+                score += 10 * scoreMultiplier;
+                updateHighScore(score);
+                playCollectSound();
+            } else if (object.type === 'heart') {
+                // Evitar que el corazón active la invulnerabilidad al recogerlo.
+                if (playerLives < PLAYER_MAX_LIVES) {
+                    playerLives++;
+                    player.lives = playerLives; 
+                    
+                    if(activePowerUp === 'shield') {
+                        player.lives += SHIELD_BONUS_LIFE;
+                    }
+
+                    updateLivesDisplay();
+                    playPowerUpSound();
+                } else {
+                    // Si ya tiene max vidas, da puntos de bonificación
+                    score += 20 * scoreMultiplier;
+                    updateHighScore(score);
+                    playCollectSound(); 
+                }
+            } else if (allObstacles.includes(object.type)) { // Colisión con cualquier obstáculo
+                
+                if (isFullyInvulnerable) {
+                    playShieldBlockSound(); // Feedback de que el power-up bloqueó el golpe
+                    return;
+                }
+                
+                if (player.isInvulnerable) { // Invulnerabilidad post-hit
+                    return;
+                }
+                
+                if (activePowerUp === 'shield' && player.lives > playerLives) {
+                    
+                    // Remueve el efecto del escudo (1 vida extra)
+                    powerUps['shield'].cleanup();
+                    activePowerUp = null;
+                    powerUpEndTime = 0;
+                    
+                    playShieldBlockSound(); // Restaura el estilo visual del canvas al normal del nivel
+                    
+                    // Restaurar estilo de Canvas a Default Arcade
+                    canvas.style.borderColor = '#f4d03f';
+                    canvas.style.backgroundColor = '#2c3e50';
+
+                    inGamePowerUpDisplay.textContent = ''; 
+                    updateLivesDisplay();
+                } else {
+                    // Pierde vida
+                    player.lives--;
+                    playerLives = Math.max(0, playerLives - 1); 
+                    playHitSound();
+                    updateLivesDisplay(); 
+
+                    if (player.lives <= 0) {
+                        gameOver();
+                    } else {
+                        // Solo activar invulnerabilidad al perder vida por golpe de peligro
+                        player.isInvulnerable = true;
+                        player.invulnerabilityEndTime = Date.now() + INVULNERABILITY_DURATION; 
+                        player.x = CANVAS_WIDTH / 2 - player.width / 2;
+                    }
+                }
+            } else if (powerUps[object.type]) {
+                activatePowerUp(object.type);
+            }
+        }
+
+        function activatePowerUp(type) {
+            if (activePowerUp && activePowerUp !== type) {
+                powerUps[activePowerUp].cleanup();
+            }
+
+            activePowerUp = type;
+            powerUpEndTime = Date.now() + POWER_UP_DURATION;
+            powerUps[activePowerUp].effect();
+            
+            const puName = powerUps[activePowerUp].name;
+            inGamePowerUpDisplay.textContent = puName; 
+
+            canvas.style.boxShadow = `0 0 30px 10px ${powerUps[activePowerUp].color}, inset 0 0 15px rgba(255, 255, 255, 0.7)`;
+            playPowerUpSound();
+            
+            document.getElementById('guideMultiplier').textContent = scoreMultiplier;
+            updateLivesDisplay(); 
+        }
+
+        function checkPowerUpExpiry() {
+            if (activePowerUp && Date.now() > powerUpEndTime) {
+                powerUps[activePowerUp].cleanup();
+                activePowerUp = null;
+                
+                // LIMPIAR DISPLAY
+                inGamePowerUpDisplay.textContent = '';
+                // Restaurar sombra del canvas
+                canvas.style.boxShadow = '0 0 20px rgba(244, 208, 63, 0.7), inset 0 0 10px rgba(255, 255, 255, 0.5)';
+                scoreMultiplier = 1;
+                document.getElementById('guideMultiplier').textContent = scoreMultiplier;
+                updateLivesDisplay(); 
+            }
+        }
+
+        function gameOver() {
+            isPlaying = false;
+            cancelAnimationFrame(animationFrameId);
+
+            playGameOverSound();
+
+            if (score > highScore) {
+                updateHighScore(score);
+            }
+            // Guardar high score
+            saveUserStats();
+            // Guardar récord público para todos los jugadores con nombre
+            savePublicRecord(score);
+            gameOverScreen.classList.remove('hidden');
+            if (activePowerUp) {
+                powerUps[activePowerUp].cleanup();
+                activePowerUp = null;
+            }
+            
+            // LIMPIAR DISPLAY
+            inGamePowerUpDisplay.textContent = '';
+            scoreMultiplier = 1; 
+            document.getElementById('guideMultiplier').textContent = scoreMultiplier;
+
+            // Restaurar estilo de Canvas a Default Arcade
+            canvas.style.borderColor = '#f4d03f';
+            canvas.style.backgroundColor = '#2c3e50';
+            canvas.style.boxShadow = '0 0 20px rgba(244, 208, 63, 0.7), inset 0 0 10px rgba(255, 255, 255, 0.5)';
+        }
+
+        function drawGame() {
+            ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+            // Background color siempre es Arcade
+            ctx.fillStyle = canvas.style.backgroundColor || '#2c3e50'; 
+            ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+            
+            // Eliminada la lógica de dibujar líneas de la carretera (Niveles 5-7 antiguos)
+
+            // Se usa la fuente retro en los métodos draw de Player y FallingObject
+            for (let i = 0; i < fallingObjects.length; i++) {
+                fallingObjects[i].draw();
+            }
+
+            player.draw();
+            
+            // <--- MODIFICACIÓN: DIBUJO DE LA CESTA ESPEJO
+            if (player.hasMirrorBasket) {
+                const mirrorX = CANVAS_WIDTH - player.x - player.width;
+                
+                ctx.font = `${player.height}px 'Press Start 2P', monospace`;
+                ctx.textAlign = 'center';
+                // Usar un emoji diferente para la cesta espejo
+                ctx.fillText('🚗', mirrorX + player.width / 2, player.y + player.height * 0.9);
+                
+                // Dibuja el aura del Power-Up (morado)
+                ctx.fillStyle = 'rgba(142, 68, 173, 0.4)'; 
+                ctx.fillRect(mirrorX, player.y, player.width, player.height);
+            }
+            // FIN MODIFICACIÓN: DIBUJO DE LA CESTA ESPEJO
+
+
+            currentInGameScore.textContent = score;
+
+            highScoreDisplay.textContent = highScore;
+            
+            // Muestra un nivel virtual creciente si estamos en el nivel infinito
+            if (currentLevel === MAX_LEVEL) {
+                 levelDisplay.textContent = `${currentLevel} (+${Math.floor(score / 500)})`;
+            } else {
+                 levelDisplay.textContent = currentLevel;
+            }
+
+            if (activePowerUp && Date.now() < powerUpEndTime) {
+                const elapsed = Date.now() - (powerUpEndTime - POWER_UP_DURATION);
+                const percentage = 1 - (elapsed / POWER_UP_DURATION);
+                const barWidth = CANVAS_WIDTH * percentage;
+
+                ctx.fillStyle = powerUps[activePowerUp].color;
+                ctx.fillRect(0, 0, barWidth, 5);
+            }
+        }
+
+        // === BUCLE PRINCIPAL DEL JUEGO ===
+
+        function gameLoop(currentTime) {
+            if (!isPlaying) return;
+            if (lastHeartSpawnTime === 0) {
+                lastHeartSpawnTime = currentTime;
+            }
+            
+            // Chequeo de Nivel: El nivel MAX_LEVEL (5) no hace LevelUp. Solo se sube hasta el Nivel 4 (MAX_LEVEL - 1)
+            if (currentLevel < MAX_LEVEL && score >= currentLevel * SCORE_TO_LEVEL_UP) { 
+                levelUp();
+                return;
+            }
+            
+            player.update();
+            // VERIFICACIÓN DE PAUSA
+            if (!isPausedByTransition) {
+                spawnObject(currentTime);
+                checkPowerUpExpiry();
+
+                for (let i = fallingObjects.length - 1; i >= 0; i--) {
+                    fallingObjects[i].update();
+                    checkCollisions(fallingObjects[i], i);
+                }
+            } else {
+                 checkPowerUpExpiry();
+            }
+
+
+            drawGame();
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        // === EVENTOS DEL JUEGO (TECLADO Y TÁCTIL) ===
+
+        initialStartButton.addEventListener('click', initGame);
+        startButton.addEventListener('click', initGame);
+        // Modificado para que si se está en la pantalla de transición de Nivel 5, el botón continúe al Nivel 5
+        nextLevelButton.addEventListener('click', () => {
+             isPausedByTransition = false; 
+             levelTransitionScreen.classList.add('hidden');
+             // Si el nivel actual es el 5, simplemente reinicia el gameLoop en el nivel 5
+             if (currentLevel === MAX_LEVEL) {
+                 startNewLevel(currentLevel);
+             } else {
+                 startNewLevel(currentLevel);
+             }
+        });
+        // Control por teclado
+        document.addEventListener('keydown', (e) => {
+            if (!isPlaying && (e.key === 'Enter' || e.key === ' ') && (startScreen.classList.contains('hidden') === false || gameOverScreen.classList.contains('hidden') === false || levelTransitionScreen.classList.contains('hidden') === false)) {
+                
+                if(!levelTransitionScreen.classList.contains('hidden') && currentLevel >= MAX_LEVEL) {
+                    nextLevelButton.click();
+                } else {
+                    initGame();
+                }
+                return;
+            }
+
+            
+            if (isPlaying) {
+                keys[e.key] = true;
+            }
+        });
+        document.addEventListener('keyup', (e) => {
+            if (isPlaying) {
+                keys[e.key] = false;
+            }
+        });
+        // --- Control Táctil --- 
+        function getTouchX(e) {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.touches[0].clientX - rect.left;
+            return (x / rect.width) * CANVAS_WIDTH;
+        }
+
+        canvas.addEventListener('touchstart', (e) => {
+            if (isPlaying) {
+                touchX = getTouchX(e);
+            }
+        });
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault(); 
+            if (isPlaying) {
+                touchX = getTouchX(e);
+            }
+        });
+        canvas.addEventListener('touchend', () => {
+            // touchX se mantiene
+        });
+        // === EVENTOS DE UTILIDAD (Guía y Leaderboard) ===
+        
+        showInfoButton.addEventListener('click', () => {
+             infoPanel.classList.toggle('hidden');
+             leaderboard.classList.add('hidden');
+        });
+        closeInfoButton.addEventListener('click', () => {
+             infoPanel.classList.add('hidden');
+        });
+        showLeaderboardButton.addEventListener('click', () => {
+             leaderboard.classList.toggle('hidden');
+             infoPanel.classList.add('hidden');
+        });
+        closeLeaderboardButton.addEventListener('click', () => {
+             leaderboard.classList.add('hidden');
+        });
+        </script>
+</body>
+</html>
